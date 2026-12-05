@@ -1,0 +1,610 @@
+{
+  "meta": {
+    "version": 1,
+    "scope": "North America seed. Add resorts anywhere by copying an entry. Keep id unique.",
+    "elevations": "base_m and summit_m are rounded published figures. They are approximate, not a survey.",
+    "license": "This seed is an independent list of public facts: names, approximate coordinates, and published elevations. It is not a copy or a substantial extract of OpenSkiMap, OpenSkiData, or OpenStreetMap. This file ships under the same MIT license as the code. OpenSkiData is built from OpenStreetMap and Skimap.org and is available under the Open Database License (ODbL). Do not paste an OpenSkiData extract into this file. Put any later import in its own file, license that file under the ODbL, and keep this attribution with it: Data from OpenSkiData / OpenSkiMap.org, \u00a9 OpenStreetMap contributors (ODbL), Skimap.org, Who's On First, \u00a9 Mapterhorn.",
+    "opensnow_slugs": "Slugs are set only for public OpenSnow location ids that were already confirmed. Unknown slugs are null. A rider can set opensnow_slug on a mountain in the profile. snow-watch does not fetch OpenSnow.",
+    "avalanche": "Links are public homepages of regional avalanche centers, or https://avalanche.org/ when this seed does not pin a forecast zone. No forecast text is stored here."
+  },
+  "resorts": [
+    {
+      "id": "brighton",
+      "name": "Brighton",
+      "aliases": [
+        "brighton resort"
+      ],
+      "lat": 40.598,
+      "lon": -111.5833,
+      "base_m": 2669,
+      "summit_m": 3200,
+      "timezone": "America/Denver",
+      "country": "US",
+      "region": "UT",
+      "opensnow_slug": "brighton",
+      "avalanche_center": {
+        "name": "Utah Avalanche Center",
+        "url": "https://utahavalanchecenter.org/"
+      }
+    },
+    {
+      "id": "snowbird",
+      "name": "Snowbird",
+      "aliases": [],
+      "lat": 40.581,
+      "lon": -111.6556,
+      "base_m": 2365,
+      "summit_m": 3353,
+      "timezone": "America/Denver",
+      "country": "US",
+      "region": "UT",
+      "opensnow_slug": null,
+      "avalanche_center": {
+        "name": "Utah Avalanche Center",
+        "url": "https://utahavalanchecenter.org/"
+      }
+    },
+    {
+      "id": "alta",
+      "name": "Alta",
+      "aliases": [
+        "alta ski area"
+      ],
+      "lat": 40.5884,
+      "lon": -111.638,
+      "base_m": 2600,
+      "summit_m": 3216,
+      "timezone": "America/Denver",
+      "country": "US",
+      "region": "UT",
+      "opensnow_slug": null,
+      "avalanche_center": {
+        "name": "Utah Avalanche Center",
+        "url": "https://utahavalanchecenter.org/"
+      }
+    },
+    {
+      "id": "park-city",
+      "name": "Park City",
+      "aliases": [
+        "park city mountain"
+      ],
+      "lat": 40.6514,
+      "lon": -111.5079,
+      "base_m": 2103,
+      "summit_m": 3056,
+      "timezone": "America/Denver",
+      "country": "US",
+      "region": "UT",
+      "opensnow_slug": null,
+      "avalanche_center": {
+        "name": "Utah Avalanche Center",
+        "url": "https://utahavalanchecenter.org/"
+      }
+    },
+    {
+      "id": "jackson-hole",
+      "name": "Jackson Hole",
+      "aliases": [
+        "jackson hole mountain resort"
+      ],
+      "lat": 43.5875,
+      "lon": -110.8279,
+      "base_m": 1924,
+      "summit_m": 3185,
+      "timezone": "America/Denver",
+      "country": "US",
+      "region": "WY",
+      "opensnow_slug": null,
+      "avalanche_center": {
+        "name": "Bridger-Teton Avalanche Center",
+        "url": "https://bridgertetonavalanchecenter.org/"
+      }
+    },
+    {
+      "id": "grand-targhee",
+      "name": "Grand Targhee",
+      "aliases": [],
+      "lat": 43.79,
+      "lon": -110.959,
+      "base_m": 2393,
+      "summit_m": 3048,
+      "timezone": "America/Denver",
+      "country": "US",
+      "region": "WY",
+      "opensnow_slug": null,
+      "avalanche_center": {
+        "name": "Bridger-Teton Avalanche Center",
+        "url": "https://bridgertetonavalanchecenter.org/"
+      }
+    },
+    {
+      "id": "big-sky",
+      "name": "Big Sky",
+      "aliases": [
+        "big sky resort"
+      ],
+      "lat": 45.2847,
+      "lon": -111.401,
+      "base_m": 2286,
+      "summit_m": 3403,
+      "timezone": "America/Denver",
+      "country": "US",
+      "region": "MT",
+      "opensnow_slug": null,
+      "avalanche_center": {
+        "name": "Gallatin National Forest Avalanche Center",
+        "url": "https://www.mtavalanche.com/"
+      }
+    },
+    {
+      "id": "bridger-bowl",
+      "name": "Bridger Bowl",
+      "aliases": [],
+      "lat": 45.8174,
+      "lon": -110.8967,
+      "base_m": 1859,
+      "summit_m": 2652,
+      "timezone": "America/Denver",
+      "country": "US",
+      "region": "MT",
+      "opensnow_slug": null,
+      "avalanche_center": {
+        "name": "Gallatin National Forest Avalanche Center",
+        "url": "https://www.mtavalanche.com/"
+      }
+    },
+    {
+      "id": "whitefish",
+      "name": "Whitefish Mountain",
+      "aliases": [
+        "whitefish",
+        "big mountain"
+      ],
+      "lat": 48.4806,
+      "lon": -114.35,
+      "base_m": 1361,
+      "summit_m": 2078,
+      "timezone": "America/Denver",
+      "country": "US",
+      "region": "MT",
+      "opensnow_slug": null,
+      "avalanche_center": {
+        "name": "Flathead Avalanche Center",
+        "url": "https://www.flatheadavalanche.org/"
+      }
+    },
+    {
+      "id": "crystal",
+      "name": "Crystal Mountain",
+      "aliases": [
+        "crystal mountain wa"
+      ],
+      "lat": 46.928,
+      "lon": -121.475,
+      "base_m": 1341,
+      "summit_m": 2137,
+      "timezone": "America/Los_Angeles",
+      "country": "US",
+      "region": "WA",
+      "opensnow_slug": null,
+      "avalanche_center": {
+        "name": "Northwest Avalanche Center",
+        "url": "https://nwac.us/"
+      }
+    },
+    {
+      "id": "stevens-pass",
+      "name": "Stevens Pass",
+      "aliases": [
+        "stevens"
+      ],
+      "lat": 47.7448,
+      "lon": -121.089,
+      "base_m": 1238,
+      "summit_m": 1782,
+      "timezone": "America/Los_Angeles",
+      "country": "US",
+      "region": "WA",
+      "opensnow_slug": "stevenspass",
+      "avalanche_center": {
+        "name": "Northwest Avalanche Center",
+        "url": "https://nwac.us/"
+      }
+    },
+    {
+      "id": "mount-baker",
+      "name": "Mount Baker",
+      "aliases": [
+        "mt baker",
+        "baker"
+      ],
+      "lat": 48.857,
+      "lon": -121.666,
+      "base_m": 1097,
+      "summit_m": 1554,
+      "timezone": "America/Los_Angeles",
+      "country": "US",
+      "region": "WA",
+      "opensnow_slug": "mtbaker",
+      "avalanche_center": {
+        "name": "Northwest Avalanche Center",
+        "url": "https://nwac.us/"
+      }
+    },
+    {
+      "id": "mount-spokane",
+      "name": "Mount Spokane",
+      "aliases": [
+        "mt spokane",
+        "mountain spokane"
+      ],
+      "lat": 47.921,
+      "lon": -117.113,
+      "base_m": 1311,
+      "summit_m": 1795,
+      "timezone": "America/Los_Angeles",
+      "country": "US",
+      "region": "WA",
+      "opensnow_slug": "mtspokane",
+      "avalanche_center": {
+        "name": "Avalanche.org",
+        "url": "https://avalanche.org/"
+      }
+    },
+    {
+      "id": "schweitzer",
+      "name": "Schweitzer",
+      "aliases": [
+        "schweitzer mountain"
+      ],
+      "lat": 48.368,
+      "lon": -116.623,
+      "base_m": 1219,
+      "summit_m": 1951,
+      "timezone": "America/Los_Angeles",
+      "country": "US",
+      "region": "ID",
+      "opensnow_slug": "schweitzer",
+      "avalanche_center": {
+        "name": "Idaho Panhandle Avalanche Center",
+        "url": "https://www.idahopanhandleavalanche.org/"
+      }
+    },
+    {
+      "id": "silver-mountain",
+      "name": "Silver Mountain",
+      "aliases": [
+        "silver mountain resort"
+      ],
+      "lat": 47.54,
+      "lon": -116.133,
+      "base_m": 1250,
+      "summit_m": 1920,
+      "timezone": "America/Los_Angeles",
+      "country": "US",
+      "region": "ID",
+      "opensnow_slug": "silvermountain",
+      "avalanche_center": {
+        "name": "Idaho Panhandle Avalanche Center",
+        "url": "https://www.idahopanhandleavalanche.org/"
+      }
+    },
+    {
+      "id": "sun-valley",
+      "name": "Sun Valley",
+      "aliases": [
+        "sun valley resort"
+      ],
+      "lat": 43.695,
+      "lon": -114.355,
+      "base_m": 1753,
+      "summit_m": 2789,
+      "timezone": "America/Boise",
+      "country": "US",
+      "region": "ID",
+      "opensnow_slug": null,
+      "avalanche_center": {
+        "name": "Sawtooth Avalanche Center",
+        "url": "https://www.sawtoothavalanche.com/"
+      }
+    },
+    {
+      "id": "mount-bachelor",
+      "name": "Mount Bachelor",
+      "aliases": [
+        "mt bachelor",
+        "bachelor"
+      ],
+      "lat": 43.979,
+      "lon": -121.688,
+      "base_m": 1737,
+      "summit_m": 2763,
+      "timezone": "America/Los_Angeles",
+      "country": "US",
+      "region": "OR",
+      "opensnow_slug": null,
+      "avalanche_center": {
+        "name": "Central Oregon Avalanche Center",
+        "url": "https://www.coavalanche.org/"
+      }
+    },
+    {
+      "id": "mammoth",
+      "name": "Mammoth Mountain",
+      "aliases": [
+        "mammoth"
+      ],
+      "lat": 37.63,
+      "lon": -119.032,
+      "base_m": 2424,
+      "summit_m": 3369,
+      "timezone": "America/Los_Angeles",
+      "country": "US",
+      "region": "CA",
+      "opensnow_slug": null,
+      "avalanche_center": {
+        "name": "Eastern Sierra Avalanche Center",
+        "url": "https://www.esavalanche.org/"
+      }
+    },
+    {
+      "id": "palisades-tahoe",
+      "name": "Palisades Tahoe",
+      "aliases": [
+        "palisades"
+      ],
+      "lat": 39.197,
+      "lon": -120.235,
+      "base_m": 1890,
+      "summit_m": 2758,
+      "timezone": "America/Los_Angeles",
+      "country": "US",
+      "region": "CA",
+      "opensnow_slug": null,
+      "avalanche_center": {
+        "name": "Sierra Avalanche Center",
+        "url": "https://www.sierraavalanchecenter.org/"
+      }
+    },
+    {
+      "id": "kirkwood",
+      "name": "Kirkwood",
+      "aliases": [],
+      "lat": 38.685,
+      "lon": -120.065,
+      "base_m": 2377,
+      "summit_m": 2987,
+      "timezone": "America/Los_Angeles",
+      "country": "US",
+      "region": "CA",
+      "opensnow_slug": null,
+      "avalanche_center": {
+        "name": "Sierra Avalanche Center",
+        "url": "https://www.sierraavalanchecenter.org/"
+      }
+    },
+    {
+      "id": "heavenly",
+      "name": "Heavenly",
+      "aliases": [
+        "heavenly mountain"
+      ],
+      "lat": 38.935,
+      "lon": -119.94,
+      "base_m": 1907,
+      "summit_m": 3068,
+      "timezone": "America/Los_Angeles",
+      "country": "US",
+      "region": "CA",
+      "opensnow_slug": null,
+      "avalanche_center": {
+        "name": "Sierra Avalanche Center",
+        "url": "https://www.sierraavalanchecenter.org/"
+      }
+    },
+    {
+      "id": "vail",
+      "name": "Vail",
+      "aliases": [
+        "vail mountain"
+      ],
+      "lat": 39.6061,
+      "lon": -106.355,
+      "base_m": 2475,
+      "summit_m": 3527,
+      "timezone": "America/Denver",
+      "country": "US",
+      "region": "CO",
+      "opensnow_slug": null,
+      "avalanche_center": {
+        "name": "Colorado Avalanche Information Center",
+        "url": "https://avalanche.state.co.us/"
+      }
+    },
+    {
+      "id": "breckenridge",
+      "name": "Breckenridge",
+      "aliases": [],
+      "lat": 39.48,
+      "lon": -106.067,
+      "base_m": 2926,
+      "summit_m": 3962,
+      "timezone": "America/Denver",
+      "country": "US",
+      "region": "CO",
+      "opensnow_slug": null,
+      "avalanche_center": {
+        "name": "Colorado Avalanche Information Center",
+        "url": "https://avalanche.state.co.us/"
+      }
+    },
+    {
+      "id": "telluride",
+      "name": "Telluride",
+      "aliases": [
+        "telluride ski resort"
+      ],
+      "lat": 37.9375,
+      "lon": -107.812,
+      "base_m": 2659,
+      "summit_m": 4008,
+      "timezone": "America/Denver",
+      "country": "US",
+      "region": "CO",
+      "opensnow_slug": null,
+      "avalanche_center": {
+        "name": "Colorado Avalanche Information Center",
+        "url": "https://avalanche.state.co.us/"
+      }
+    },
+    {
+      "id": "taos",
+      "name": "Taos",
+      "aliases": [
+        "taos ski valley"
+      ],
+      "lat": 36.596,
+      "lon": -105.454,
+      "base_m": 2806,
+      "summit_m": 3804,
+      "timezone": "America/Denver",
+      "country": "US",
+      "region": "NM",
+      "opensnow_slug": null,
+      "avalanche_center": {
+        "name": "Taos Avalanche Center",
+        "url": "https://www.taosavalanchecenter.org/"
+      }
+    },
+    {
+      "id": "killington",
+      "name": "Killington",
+      "aliases": [],
+      "lat": 43.619,
+      "lon": -72.797,
+      "base_m": 355,
+      "summit_m": 1293,
+      "timezone": "America/New_York",
+      "country": "US",
+      "region": "VT",
+      "opensnow_slug": null,
+      "avalanche_center": {
+        "name": "Avalanche.org",
+        "url": "https://avalanche.org/"
+      }
+    },
+    {
+      "id": "stowe",
+      "name": "Stowe",
+      "aliases": [
+        "stowe mountain"
+      ],
+      "lat": 44.53,
+      "lon": -72.781,
+      "base_m": 475,
+      "summit_m": 1339,
+      "timezone": "America/New_York",
+      "country": "US",
+      "region": "VT",
+      "opensnow_slug": null,
+      "avalanche_center": {
+        "name": "Avalanche.org",
+        "url": "https://avalanche.org/"
+      }
+    },
+    {
+      "id": "whistler-blackcomb",
+      "name": "Whistler Blackcomb",
+      "aliases": [
+        "whistler"
+      ],
+      "lat": 50.059,
+      "lon": -122.957,
+      "base_m": 675,
+      "summit_m": 2284,
+      "timezone": "America/Vancouver",
+      "country": "CA",
+      "region": "BC",
+      "opensnow_slug": "cawhistler",
+      "avalanche_center": {
+        "name": "Avalanche Canada",
+        "url": "https://avalanche.ca/"
+      }
+    },
+    {
+      "id": "revelstoke",
+      "name": "Revelstoke",
+      "aliases": [
+        "revelstoke mountain resort"
+      ],
+      "lat": 50.958,
+      "lon": -118.163,
+      "base_m": 512,
+      "summit_m": 2225,
+      "timezone": "America/Vancouver",
+      "country": "CA",
+      "region": "BC",
+      "opensnow_slug": null,
+      "avalanche_center": {
+        "name": "Avalanche Canada",
+        "url": "https://avalanche.ca/"
+      }
+    },
+    {
+      "id": "red-mountain",
+      "name": "Red Mountain",
+      "aliases": [
+        "red mountain resort"
+      ],
+      "lat": 49.1028,
+      "lon": -117.82,
+      "base_m": 1185,
+      "summit_m": 2073,
+      "timezone": "America/Vancouver",
+      "country": "CA",
+      "region": "BC",
+      "opensnow_slug": "caredmtn",
+      "avalanche_center": {
+        "name": "Avalanche Canada",
+        "url": "https://avalanche.ca/"
+      }
+    },
+    {
+      "id": "whitewater",
+      "name": "Whitewater",
+      "aliases": [
+        "whitewater ski resort"
+      ],
+      "lat": 49.441,
+      "lon": -117.152,
+      "base_m": 1646,
+      "summit_m": 2042,
+      "timezone": "America/Vancouver",
+      "country": "CA",
+      "region": "BC",
+      "opensnow_slug": "cawhitewater",
+      "avalanche_center": {
+        "name": "Avalanche Canada",
+        "url": "https://avalanche.ca/"
+      }
+    },
+    {
+      "id": "lake-louise",
+      "name": "Lake Louise",
+      "aliases": [],
+      "lat": 51.441,
+      "lon": -116.162,
+      "base_m": 1646,
+      "summit_m": 2637,
+      "timezone": "America/Edmonton",
+      "country": "CA",
+      "region": "AB",
+      "opensnow_slug": null,
+      "avalanche_center": {
+        "name": "Avalanche Canada",
+        "url": "https://avalanche.ca/"
+      }
+    }
+  ]
+}
