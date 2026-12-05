@@ -26,6 +26,8 @@ snow_watch = ["data/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# pytest 9 defaults to importlib mode and does not put the repo root on sys.path.
+pythonpath = ["."]
 
 [tool.ruff]
 line-length = 100
