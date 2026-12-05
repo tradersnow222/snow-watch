@@ -1,0 +1,12 @@
+# Agent notes
+
+This repo follows `.cursor/rules/git-workflow.mdc`.
+
+- Do all work on a branch. Open a pull request for Matt to review.
+- Never commit or push to `main`. Never merge your own pull request. Never force-push.
+- Matt squash-merges after review. Add new commits to update a branch. Do not rewrite history.
+- Tests and lint must pass before a branch is ready: `ruff check .` and `pytest`.
+- Keep commits focused. Say why in the message.
+- The checker decides. Do not hide a scoring change inside wording.
+- Do not add secrets, OpenSnow credentials, or copied OpenSnow forecast text.
+- Do not copy a rider's personal thresholds or home mountains in as product defaults.
