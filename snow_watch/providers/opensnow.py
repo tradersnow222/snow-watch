@@ -128,6 +128,7 @@ def _from_json(payload: dict, now: datetime) -> tuple[list[dict], list[dict], li
                 "resort_id": loc.get("resort_id"),
                 "periods": periods,
                 "blocks": loc.get("blocks") or {},
+                "issued_at": captured,
             }
         )
     top_note = payload.get("daily_snow")
@@ -177,6 +178,7 @@ def _from_email(text: str, now: datetime) -> list[dict]:
                     }
                 ],
                 "blocks": {},
+                "issued_at": posted,
             }
         )
     return locations
@@ -254,8 +256,10 @@ def locations_to_forecasts(locations: list[dict], resort_id: str) -> SourceForec
         return None
     periods: list[Period] = []
     blocks: dict = {}
+    issued_at = None
     for loc in matched:
         blocks.update(loc.get("blocks") or {})
+        issued_at = loc.get("issued_at") or issued_at
         for period in loc["periods"]:
             periods.append(Period(**period))
     return SourceForecast(
@@ -267,6 +271,7 @@ def locations_to_forecasts(locations: list[dict], resort_id: str) -> SourceForec
         url=SOURCE["url"],
         license=SOURCE["license"],
         source_name=SOURCE["name"],
+        issued_at=issued_at,
     )
 
 

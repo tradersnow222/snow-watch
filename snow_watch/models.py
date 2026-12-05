@@ -16,6 +16,9 @@ class HourPoint:
     wind_mph: float | None = None
     gust_mph: float | None = None
     cloud_pct: float | None = None
+    source_id: str = ""
+    lead_h: float | None = None
+    shareable: bool = True
 
 
 @dataclass
@@ -28,6 +31,9 @@ class Period:
     snow_level_ft: float | None = None
     temp_f: float | None = None
     wind_mph: float | None = None
+    source_id: str = ""
+    lead_h: float | None = None
+    shareable: bool = True
 
 
 @dataclass
@@ -42,6 +48,29 @@ class SourceForecast:
     url: str = ""
     license: str = ""
     source_name: str = ""
+    issued_at: datetime | None = None
+    shareable: bool = field(init=False, default=True)
+
+    def __post_init__(self) -> None:
+        # OpenSnow is never shareable, even if a caller tries to mark it so.
+        self.shareable = self.source_id != "opensnow"
+        issued = self.issued_at or _earliest(self)
+        self.issued_at = issued
+        _tag_points(self.hours, self.source_id, self.shareable, issued)
+        for period in self.periods:
+            _tag_period(period, self.source_id, self.shareable, issued)
+        for member in self.members:
+            _tag_points(member, self.source_id, self.shareable, issued)
+
+
+@dataclass
+class SnotelSite:
+    """Nearest NRCS station. valid is null when none is near."""
+
+    station_id: str | None
+    distance_km: float | None
+    elevation_diff_m: int | None
+    valid: bool | None
 
 
 @dataclass
@@ -58,6 +87,7 @@ class Resort:
     region: str
     opensnow_slug: str | None
     avalanche_center: dict
+    snotel: SnotelSite
 
     @property
     def base_ft(self) -> float:
@@ -70,6 +100,37 @@ class Resort:
     @property
     def mid_ft(self) -> float:
         return (self.base_ft + self.summit_ft) / 2
+
+
+def _earliest(forecast: SourceForecast) -> datetime | None:
+    stamps: list[datetime] = list(forecast.hours)
+    for member in forecast.members:
+        stamps.extend(member)
+    stamps.extend(period.start for period in forecast.periods)
+    if not stamps:
+        return None
+    return min(stamps)
+
+
+def _lead(valid_at: datetime, issued_at: datetime | None) -> float | None:
+    if issued_at is None:
+        return None
+    return (valid_at - issued_at).total_seconds() / 3600
+
+
+def _tag_points(hours: dict, source_id: str, shareable: bool, issued_at: datetime | None) -> None:
+    for stamp, point in hours.items():
+        point.source_id = source_id
+        point.shareable = shareable
+        point.lead_h = _lead(stamp, issued_at)
+
+
+def _tag_period(
+    period: Period, source_id: str, shareable: bool, issued_at: datetime | None
+) -> None:
+    period.source_id = source_id
+    period.shareable = shareable
+    period.lead_h = _lead(period.start, issued_at)
 
 
 @dataclass(frozen=True)
@@ -98,6 +159,20 @@ class WatchedMountain:
 
 
 @dataclass
+class TuningValue:
+    offset_in: float
+    origin: str
+
+
+@dataclass
+class Learning:
+    enabled: bool
+    tuned_at: str | None
+    announcement: str | None
+    undo: dict | None
+
+
+@dataclass
 class Profile:
     name: str | None
     sport: str
@@ -109,3 +184,5 @@ class Profile:
     quiet_start: tuple[int, int]
     quiet_end: tuple[int, int]
     mountains: list[WatchedMountain]
+    learning: Learning
+    tuning: dict[str, TuningValue]
