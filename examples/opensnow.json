@@ -1,0 +1,30 @@
+{
+  "source": "opensnow",
+  "captured_at": "2026-12-07T12:00:00-07:00",
+  "locations": [
+    {
+      "slug": "brighton",
+      "name": "Brighton",
+      "periods": [
+        {
+          "start": "2026-12-07T18:00:00-07:00",
+          "end": "2026-12-08T18:00:00-07:00",
+          "snow_in": 14,
+          "snow_min_in": 12,
+          "snow_max_in": 16,
+          "snow_level_ft": 7000,
+          "temp_f": 22
+        }
+      ],
+      "blocks": {
+        "days_1_to_5": {"snow_in": 20, "snow_min_in": 12, "snow_max_in": 28}
+      },
+      "daily_snow": {
+        "region": "Wasatch",
+        "title": "Cold storm overnight",
+        "summary": "Snow reaches the Cottonwoods tonight. This text is an original example, not an OpenSnow product.",
+        "author": "Sample Forecaster"
+      }
+    }
+  ]
+}
