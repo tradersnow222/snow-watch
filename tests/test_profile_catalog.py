@@ -30,6 +30,17 @@ def test_catalog_license_and_shape(catalog):
         assert resort.summit_m > resort.base_m
         ZoneInfo(resort.timezone)
         assert resort.avalanche_center["url"].startswith("https://")
+        site = resort.snotel
+        assert site.valid in {True, False, None}
+        if site.valid is None:
+            assert site.station_id is None
+        else:
+            assert site.station_id.endswith(":SNTL")
+            assert site.distance_km <= 15
+    assert catalog.get("brighton").snotel.station_id == "366:UT:SNTL"
+    assert catalog.get("brighton").snotel.valid is True
+    assert catalog.get("whistler-blackcomb").snotel.valid is None
+    assert catalog.get("killington").snotel.valid is None
 
 
 def test_resolve_aliases(catalog):

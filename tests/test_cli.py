@@ -31,6 +31,18 @@ def test_dry_run_prints_json_and_does_not_write_state(capsys, tmp_path):
     assert payload["alerts"][0]["type"] == "storm_48h"
     assert payload["alerts"][0]["confidence"] == "high"
     assert "OpenSnow" in payload["alerts"][0]["consensus"]["note"]
+    block = payload["alerts"][0]["consensus"]
+    assert block["confidence"] == "high"
+    assert block["low"] <= block["snow"] <= block["high"]
+    assert {row["source_id"] for row in block["sources"]} >= {"opensnow", "open_meteo", "nws"}
+    assert abs(sum(row["weight"] for row in block["sources"]) - 1) < 0.01
+    for row in block["sources"]:
+        assert {"raw", "bias_corrected", "weight", "lead_h", "shareable"} <= set(row)
+        if row["source_id"] == "opensnow":
+            assert row["shareable"] is False
+        else:
+            assert row["shareable"] is True
+    assert payload["mountains"][0]["snotel"]["station_id"] == "366:UT:SNTL"
     assert payload["opensnow_notes"]
 
 

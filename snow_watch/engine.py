@@ -28,6 +28,7 @@ def collect_and_score(
     dry_run: bool,
     cache: FileCache,
     opener=None,
+    calibration=None,
 ) -> tuple[dict, dict]:
     forecasts: list[SourceForecast] = []
     notes: list[dict] = []
@@ -53,7 +54,7 @@ def collect_and_score(
         forecasts.extend(item for item in demo if item.source_id == "nws")
     else:
         forecasts.extend(_fetch_nws(profile, cache, opener, gaps))
-    return build_result(profile, forecasts, notes, gaps, state, now)
+    return build_result(profile, forecasts, notes, gaps, state, now, calibration)
 
 
 def _opensnow(path: Path, profile: Profile, catalog: Catalog, now: datetime):

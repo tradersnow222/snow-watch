@@ -23,6 +23,8 @@ One forecast can miss the timing or the amount on a mountain. snow-watch reads O
 
 The score uses the middle value. When the sources sit close together, confidence is high. When they split, confidence drops and the JSON says so. A line looks like this: `OpenSnow 14 in, models 6 to 9 in, low confidence`.
 
+Each alert also has a consensus block with `low`, `high`, `confidence`, and one row per source. The row has the raw total, the bias-corrected total, and the weight used in that blend. OpenSnow rows are marked `shareable: false`. They stay in the local JSON so the bot can mention them. They are left out of every export.
+
 Personal lines matter too. A park rider and a groomer rider do not share one threshold. Style presets set the starting lines. The rider can override any of them.
 
 ## How a run fits together
@@ -38,6 +40,7 @@ snow-watch check ---- opensnow.json     rider's own access
 alert.json  -->  Grok Bot says it in plain words
     |
  state.json       so the same alert is not sent twice
+ verify.jsonl     local forecast checks and taps, never uploaded
 ```
 
 ## Quickstart
@@ -107,6 +110,30 @@ If several styles are set, the lowest snow line is used, and the strictest wind 
 A week-out day starts at day 4, or later when the lead time is longer. It does not start inside the first two days. Those belong to the 48 h storm. A flyer can still get a 48 h alert. `enough_lead_time` is false, and the reason list says the storm is short notice.
 
 Override keys: `min_new_snow`, `week_out_min_snow`, `bluebird_min_snow`, `min_slr`, `max_temp`, `max_wind`, `max_cloud_pct`.
+
+## Learning
+
+Learning stays on the rider's machine. Nothing in this repo uploads a log.
+
+`snow-watch resolve --profile rider.yaml` writes a `learning` block and a `tuning` block. Each tuning value records `offset_in` and `origin`: `preset`, `learned`, or `rider-set`. A mountain override is `rider-set`. Running resolve again does not change the file.
+
+The rider's bot can append a verification log. A `forecast_check` row is one source total against the snow that fell. Use SNOTEL when the catalog station is `valid`. Otherwise the rider reports the total. A `useful` row is the "was this useful?" tap on an alert. A `morning` row is the "how was it?" tap the next morning, with rating `great`, `ok`, or `poor`.
+
+```bash
+snow-watch learn --profile rider.yaml --log verify.jsonl --dry-run
+snow-watch explain --profile rider.yaml --log verify.jsonl
+snow-watch undo-last-tuning --profile rider.yaml
+```
+
+`--dry-run` prints the nudge and does not write the profile. `explain` prints the rules and the current calibration and does not write either.
+
+Bias is the mean of forecast minus observed snow for one mountain, one source, and one 24 hour lead bucket, using the last 20 checks. Fewer than 3 checks leaves the bias at 0. The bias is capped at 6 inches either way.
+
+A source weight is 1 divided by the mean absolute residual of its last 20 checks plus 0.5 inch. The residual is forecast minus observed minus that bucket's bias. Fewer than 3 checks leaves the source unlearned, and an unlearned source keeps a raw weight of 1. At score time the weights of the sources in that blend are scaled so they sum to 1.
+
+A snow-line nudge moves storm, week-out, and bluebird minimums by 0.5 inch, and only if the last nudge was at least 7 days ago. Three or more "not useful" or "poor" taps, and more of those than positive taps, raise the lines. Three or more positive taps, and more of those than negative taps, lower the lines. The offset stays within 2 inches of the preset. Rider-set thresholds are left alone. The change is written into the profile with a sentence, and undo-last-tuning puts the old offsets back.
+
+Positive taps are `useful: true` or a morning rating of `great`. Negative taps are `useful: false` or `poor`. `ok` does not vote. Pass `--calibration` on `check` to apply a saved calibration file. OpenSnow rows can teach the local bias. They are marked `shareable: false` and `export_calibration` drops them.
 
 ## How the Grok Bot uses the JSON
 
@@ -192,9 +219,25 @@ Multi-day OpenSnow totals (days 1 to 5, days 6 to 10) are context on a week-out 
 
 If `has_opensnow` is true and no file is passed, the run uses models only and records that gap.
 
+Every OpenSnow value is tagged `source_id`, `lead_h`, and `shareable: false`. `snow_watch/tags.py` is the export path. It drops those values. The script still does not log in or fetch OpenSnow.
+
+### Reading safety
+
+`snow_watch/data/opensnow_reading.json` is a maintainer switch the bot can read:
+
+```json
+{ "opensnow_reading": true }
+```
+
+Set it to false and ship that file to turn tier 3 reading off for everyone. The bot may also keep a read log of time, page id, and HTTP status. That log must not store page content.
+
+`judge` in `snow_watch/opensnow_safety.py` returns stop for status 429, a `Retry-After` header, `cf-mitigated: challenge`, status 403, or a captcha or login-wall marker. A stop waits 24 hours. Two stops in 7 days turn reading off until those rows age out.
+
 ## Resort catalog
 
-`snow_watch/data/resorts.json` is a North America seed. Each entry has an id, a name, latitude, longitude, base and summit elevation in meters, a timezone, a country, an OpenSnow slug when one is known, and an avalanche center link.
+`snow_watch/data/resorts.json` is a North America seed. Each entry has an id, a name, latitude, longitude, base and summit elevation in meters, a timezone, a country, an OpenSnow slug when one is known, an avalanche center link, and a `snotel` block.
+
+`snotel` has `station_id`, `distance_km`, `elevation_diff_m`, and `valid`. `valid` is true when the nearest active NRCS SNOTEL station is within 15 km. `elevation_diff_m` is the station elevation minus the resort base. When none is near, including resorts outside the United States, every field is null. The script does not fetch the station. The verification log uses the rider's own report in that case.
 
 Match a profile mountain by id, name, or alias. Add a resort by copying an entry. Keep `id` unique. The same fields work for a resort outside North America.
 
@@ -209,7 +252,7 @@ Every alert lists the sources that supplied a number. Copy those lines through t
 | Open-Meteo | Hourly forecast at mid-mountain elevation. Three models are averaged: GFS, ECMWF IFS, and GEM. | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Say "Weather data by Open-Meteo.com" and link [open-meteo.com](https://open-meteo.com/). This project averages models and converts units. |
 | National Weather Service | US grid forecasts from [api.weather.gov](https://www.weather.gov/). Snowfall, temperature, snow level, precipitation, wind, and sky cover. | US government work, public domain. The client sends a User-Agent that names snow-watch. |
 | OpenSnow | Rider-supplied forecast. Primary context for riders who already use it. | Not fetched by this program. Do not redistribute OpenSnow text. [opensnow.com](https://opensnow.com/) |
-| SNOTEL | Optional observed-snow hook. | Not called in v1. NRCS publishes the public observations. |
+| SNOTEL | Nearby station id in the catalog, for a local observed-snow check. | Not fetched. NRCS station list and observations are US government work. |
 | Avalanche centers | Link only, on backcountry alerts. | Homepages, or [avalanche.org](https://avalanche.org/) when the seed does not pin a zone. No forecast text is stored. |
 
 Open-Meteo asks non-commercial projects to stay inside the free API limits and to cache. snow-watch caches Open-Meteo for 60 minutes and NWS for 30 minutes. A paid product that calls Open-Meteo for customers needs an Open-Meteo subscription. One rider running this on their own machine is the use this repo is built for.
@@ -247,8 +290,9 @@ Do not add secrets. Do not add OpenSnow credentials. Do not commit real OpenSnow
 
 Not in v1:
 
-- Live SNOTEL observations. The hook is `snow_watch/providers/snotel.py`.
-- Logging in or scraping OpenSnow.
+- Live SNOTEL downloads. The catalog names a station. `fetch_snotel` still returns nothing.
+- Logging in, scraping, or fetching OpenSnow. The reading guard only judges a status the bot already has.
+- A shared upload, a Cloudflare account, or any user account.
 - A full ensemble (dozens of members). v1 averages three deterministic Open-Meteo models.
 - Avalanche danger ratings.
 - A separate alert for the days between 48 hours and the week-out window. Short notice is a flag on the 48 h alert.

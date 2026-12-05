@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -9,8 +10,14 @@ from zoneinfo import ZoneInfo
 import yaml
 
 from snow_watch.catalog import Catalog, CatalogError
-from snow_watch.models import Profile, WatchedMountain
-from snow_watch.thresholds import ABILITY, OVERRIDE_KEYS, STYLES, build_thresholds
+from snow_watch.models import Learning, Profile, TuningValue, WatchedMountain
+from snow_watch.thresholds import (
+    ABILITY,
+    OVERRIDE_KEYS,
+    STYLES,
+    TUNING_KEYS,
+    build_thresholds,
+)
 
 TOP_KEYS = {
     "name",
@@ -23,6 +30,8 @@ TOP_KEYS = {
     "quiet_hours",
     "alert_windows",
     "mountains",
+    "learning",
+    "tuning",
 }
 MOUNTAIN_KEYS = {"name", "id", "travel", "thresholds", "opensnow_slug"}
 TRAVEL_KEYS = {"mode", "lead_time_hours"}
@@ -68,8 +77,11 @@ def load_profile(path: Path | str, catalog: Catalog) -> Profile:
     mountains_raw = raw.get("mountains")
     if not isinstance(mountains_raw, list) or not mountains_raw:
         raise ProfileError("mountains must list at least one resort.")
+    learning = _learning(raw.get("learning"))
+    tuning = _tuning(raw.get("tuning"))
     mountains = [
-        _mountain(item, catalog, units, ability, styles, windows) for item in mountains_raw
+        _mountain(item, catalog, units, ability, styles, windows, learning, tuning)
+        for item in mountains_raw
     ]
     return Profile(
         name=raw.get("name"),
@@ -82,6 +94,8 @@ def load_profile(path: Path | str, catalog: Catalog) -> Profile:
         quiet_start=quiet[0],
         quiet_end=quiet[1],
         mountains=mountains,
+        learning=learning,
+        tuning=tuning,
     )
 
 
@@ -132,8 +146,94 @@ def _windows(raw: object) -> dict:
     }
 
 
+def _learning(raw: object) -> Learning:
+    if raw is None:
+        return Learning(True, None, None, None)
+    if not isinstance(raw, dict):
+        raise ProfileError("learning must be a mapping.")
+    extra = set(raw) - {"enabled", "tuned_at", "announcement", "undo"}
+    if extra:
+        raise ProfileError(f"Unknown learning fields: {', '.join(sorted(extra))}.")
+    enabled = raw.get("enabled", True)
+    if not isinstance(enabled, bool):
+        raise ProfileError("learning.enabled must be true or false.")
+    tuned = raw.get("tuned_at")
+    announcement = raw.get("announcement")
+    if tuned is not None and not isinstance(tuned, str):
+        raise ProfileError("learning.tuned_at must be an ISO time or null.")
+    if announcement is not None and not isinstance(announcement, str):
+        raise ProfileError("learning.announcement must be a string or null.")
+    undo = raw.get("undo")
+    if undo is not None and not isinstance(undo, dict):
+        raise ProfileError("learning.undo must be a mapping or null.")
+    return Learning(enabled, tuned, announcement, undo)
+
+
+def _tuning(raw: object) -> dict[str, TuningValue]:
+    if raw is None:
+        raw = {}
+    if not isinstance(raw, dict):
+        raise ProfileError("tuning must be a mapping.")
+    extra = set(raw) - set(TUNING_KEYS)
+    if extra:
+        raise ProfileError(f"Unknown tuning fields: {', '.join(sorted(extra))}.")
+    found = {}
+    for key in TUNING_KEYS:
+        item = raw.get(key) or {}
+        if not isinstance(item, dict):
+            raise ProfileError(f"tuning.{key} must be a mapping.")
+        unknown = set(item) - {"offset_in", "origin"}
+        if unknown:
+            raise ProfileError(f"Unknown tuning.{key} fields: {', '.join(sorted(unknown))}.")
+        offset_raw = item.get("offset_in", 0)
+        if isinstance(offset_raw, bool) or not isinstance(offset_raw, (int, float)):
+            raise ProfileError(f"tuning.{key}.offset_in must be a number.")
+        origin = item.get("origin")
+        if origin is None:
+            origin = "learned" if float(offset_raw) != 0 else "preset"
+        if origin not in {"preset", "learned", "rider-set"}:
+            raise ProfileError("tuning origin must be preset, learned, or rider-set.")
+        found[key] = TuningValue(float(offset_raw), origin)
+    return found
+
+
+def _plain_override(key: str, value: object) -> float:
+    if isinstance(value, dict):
+        extra = set(value) - {"value", "origin"}
+        if extra:
+            raise ProfileError(f"Unknown fields on {key}.")
+        if value.get("origin", "rider-set") != "rider-set":
+            raise ProfileError(f"{key} on a mountain must stay rider-set.")
+        value = value.get("value")
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ProfileError(f"{key} must be a number.")
+    return float(value)
+
+
+def _apply_tuning(
+    thresholds, learning: Learning, tuning: dict[str, TuningValue], rider_fields: set[str]
+):
+    if not learning.enabled:
+        return thresholds
+    updates = {}
+    for key, item in tuning.items():
+        if key in rider_fields or item.origin == "rider-set" or item.offset_in == 0:
+            continue
+        updates[key] = max(0.0, getattr(thresholds, key) + item.offset_in)
+    if not updates:
+        return thresholds
+    return replace(thresholds, **updates)
+
+
 def _mountain(
-    raw: object, catalog: Catalog, units: str, ability: str, styles: list[str], windows: dict
+    raw: object,
+    catalog: Catalog,
+    units: str,
+    ability: str,
+    styles: list[str],
+    windows: dict,
+    learning: Learning,
+    tuning: dict[str, TuningValue],
 ) -> WatchedMountain:
     if not isinstance(raw, dict):
         raise ProfileError("Each mountain must be a mapping.")
@@ -165,19 +265,22 @@ def _mountain(
     if unknown:
         known = ", ".join(sorted(OVERRIDE_KEYS))
         raise ProfileError(f"Unknown thresholds: {', '.join(sorted(unknown))}. Known: {known}.")
+    plain = {key: _plain_override(key, value) for key, value in overrides.items()}
+    rider_fields = {OVERRIDE_KEYS[key] for key in plain}
     slug = raw.get("opensnow_slug", resort.opensnow_slug)
     if slug is not None and not isinstance(slug, str):
         raise ProfileError(f"{resort.name} opensnow_slug must be a string.")
     thresholds = build_thresholds(
         styles,
         ability,
-        overrides,
+        plain,
         units=units,
         lead_time_hours=float(lead),
         week_out_min_days=windows["week_out_min_days"],
         week_out_max_days=windows["week_out_max_days"],
         storm_hours=windows["storm_hours"],
     )
+    thresholds = _apply_tuning(thresholds, learning, tuning, rider_fields)
     if thresholds.week_out_min_days > thresholds.week_out_max_days:
         raise ProfileError(f"{resort.name} lead time starts the week-out after its max day.")
     return WatchedMountain(resort, mode, float(lead), thresholds, slug)

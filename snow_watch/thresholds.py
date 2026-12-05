@@ -88,6 +88,17 @@ OVERRIDE_KEYS = {
     "max_cloud_pct": "max_cloud_pct",
 }
 
+# Profile tuning records an origin for each of these. Learn only moves the snow lines.
+TUNING_KEYS = (
+    "storm_min_in",
+    "week_out_min_in",
+    "bluebird_min_in",
+    "min_slr",
+    "max_temp_f",
+    "max_wind_mph",
+    "max_cloud_pct",
+)
+
 
 def combine_styles(styles: list[str], ability: str) -> dict:
     """Lowest snow bar, strictest wind and temperature, backcountry if any style says so."""
