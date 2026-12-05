@@ -49,6 +49,7 @@ def build_result(
     gaps: list[str],
     state: dict,
     now: datetime,
+    calibration=None,
 ) -> tuple[dict, dict]:
     new_state = copy.deepcopy(state)
     quiet = in_quiet_hours(now, profile)
@@ -59,10 +60,25 @@ def build_result(
         by_resort.setdefault(forecast.resort_id, []).append(forecast)
     for mountain in profile.mountains:
         sources = by_resort.get(mountain.resort.id, [])
-        hits, status = _mountain_hits(mountain, sources, new_state, now, profile.units)
+        hits, status = _mountain_hits(
+            mountain, sources, new_state, now, profile.units, calibration
+        )
         if hits:
             status = "alert"
-        mountains.append({"id": mountain.resort.id, "name": mountain.resort.name, "status": status})
+        site = mountain.resort.snotel
+        mountains.append(
+            {
+                "id": mountain.resort.id,
+                "name": mountain.resort.name,
+                "status": status,
+                "snotel": {
+                    "station_id": site.station_id,
+                    "distance_km": site.distance_km,
+                    "elevation_diff_m": site.elevation_diff_m,
+                    "valid": site.valid,
+                },
+            }
+        )
         if status == "no_data":
             gaps.append(f"No snowfall data for {mountain.resort.name}.")
         for hit in hits:
@@ -97,12 +113,14 @@ def build_result(
     return result, new_state
 
 
-def _mountain_hits(mountain, sources, state, now, units) -> tuple[list[_Hit], str]:
+def _mountain_hits(
+    mountain, sources, state, now, units, calibration=None
+) -> tuple[list[_Hit], str]:
     thresholds = mountain.thresholds
     merged = merge_hours(sources)
     hits: list[_Hit] = []
     storm_status = "no_data"
-    storm = _best_storm(mountain, sources, merged, now, units)
+    storm = _best_storm(mountain, sources, merged, now, units, calibration)
     if storm is not None:
         snow, start, end, consensus, facts = storm
         blocked = _blocked(facts, thresholds, sources, start, end, mountain.resort.base_ft)
@@ -119,24 +137,24 @@ def _mountain_hits(mountain, sources, state, now, units) -> tuple[list[_Hit], st
                 _Hit("storm_48h", start, end, end, consensus, facts, thresholds.storm_min_in)
             )
             storm_status = "alert"
-    week = _best_week(mountain, sources, merged, now, units)
+    week = _best_week(mountain, sources, merged, now, units, calibration)
     if week is not None:
         start, end, consensus, facts = week
         hits.append(_Hit("week_out", start, end, end, consensus, facts, thresholds.week_out_min_in))
-    blue = _bluebird(mountain, sources, merged, now, units)
+    blue = _bluebird(mountain, sources, merged, now, units, calibration)
     if blue is not None:
         hits.append(blue)
     kept, used = _dedupe(hits, state, mountain.resort.id)
-    kept.extend(_fizzles(mountain, sources, state, used, now, units))
+    kept.extend(_fizzles(mountain, sources, state, used, now, units, calibration))
     if kept:
         return kept, "alert"
     return [], storm_status
 
 
-def _best_storm(mountain, sources, merged, now, units):
+def _best_storm(mountain, sources, merged, now, units, calibration=None):
     best = None
     for start, end in storm_windows(now, mountain.thresholds.storm_hours):
-        consensus = blend(sources, start, end, units)
+        consensus = blend(sources, start, end, units, calibration)
         if consensus.snow_in is None:
             continue
         if best is None or consensus.snow_in > best[0]:
@@ -145,7 +163,7 @@ def _best_storm(mountain, sources, merged, now, units):
     return best
 
 
-def _best_week(mountain, sources, merged, now, units):
+def _best_week(mountain, sources, merged, now, units, calibration=None):
     tz = ZoneInfo(mountain.resort.timezone)
     local_date = now.astimezone(tz).date()
     best = None
@@ -156,7 +174,7 @@ def _best_week(mountain, sources, merged, now, units):
         start = end - timedelta(hours=24)
         if end <= now + timedelta(hours=48):
             continue
-        consensus = blend(sources, start, end, units)
+        consensus = blend(sources, start, end, units, calibration)
         if consensus.snow_in is None or consensus.snow_in < thresholds.week_out_min_in:
             continue
         facts = assess(merged, start, end, mountain.resort.base_ft, mountain.resort.timezone)
@@ -170,12 +188,12 @@ def _best_week(mountain, sources, merged, now, units):
     return best
 
 
-def _bluebird(mountain, sources, merged, now, units) -> _Hit | None:
+def _bluebird(mountain, sources, merged, now, units, calibration=None) -> _Hit | None:
     thresholds = mountain.thresholds
     tz = mountain.resort.timezone
     for morning in bluebird_days(now, tz):
         prior_start = morning - timedelta(hours=48)
-        prior = blend(sources, prior_start, morning, units)
+        prior = blend(sources, prior_start, morning, units, calibration)
         if prior.snow_in is None or prior.snow_in < thresholds.bluebird_min_in:
             continue
         prior_facts = assess(merged, prior_start, morning, mountain.resort.base_ft, tz)
@@ -255,7 +273,7 @@ def _dedupe(hits: list[_Hit], state: dict, resort_id: str) -> tuple[list[_Hit], 
     return kept, used
 
 
-def _fizzles(mountain, sources, state, used: set[str], now, units) -> list[_Hit]:
+def _fizzles(mountain, sources, state, used: set[str], now, units, calibration=None) -> list[_Hit]:
     found = []
     for key, rec in state["sent"].items():
         if rec.get("resort_id") != mountain.resort.id or key in used or rec.get("fizzle_noted"):
@@ -266,7 +284,7 @@ def _fizzles(mountain, sources, state, used: set[str], now, units) -> list[_Hit]
         start = datetime.fromisoformat(rec["window_start"])
         if end <= now:
             continue
-        consensus = blend(sources, start, end, units)
+        consensus = blend(sources, start, end, units, calibration)
         if consensus.snow_in is None:
             continue
         shrunk = consensus.snow_in <= rec["snow_in"] * 0.6
@@ -375,6 +393,10 @@ def _alert(
             "model_low": model_low,
             "model_high": model_high,
             "note": hit.consensus.note,
+            "low": snow_to_display(hit.consensus.low_in, units)[0],
+            "high": snow_to_display(hit.consensus.high_in, units)[0],
+            "confidence": hit.consensus.label,
+            "sources": _terms(hit.consensus, units),
         },
         "factors": {
             "new_snow": snow,
@@ -396,6 +418,24 @@ def _alert(
         "safety": safety,
         "sources": _sources(sources, hit.consensus.by_source),
     }
+
+
+def _terms(consensus: Consensus, units: str) -> list[dict]:
+    rows = []
+    for term in consensus.terms or []:
+        raw, _unit = snow_to_display(term.raw_in, units)
+        corrected, _unit = snow_to_display(term.corrected_in, units)
+        rows.append(
+            {
+                "source_id": term.source_id,
+                "raw": raw,
+                "bias_corrected": corrected,
+                "weight": round(term.weight, 4),
+                "lead_h": None if term.lead_h is None else round(term.lead_h, 1),
+                "shareable": term.shareable,
+            }
+        )
+    return rows
 
 
 def _enough_lead(hit: _Hit, mountain: WatchedMountain, now: datetime) -> bool:

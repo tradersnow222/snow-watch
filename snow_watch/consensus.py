@@ -18,6 +18,17 @@ SOURCE_LABELS = {
 
 
 @dataclass
+class SourceTerm:
+    source_id: str
+    raw_in: float
+    bias_in: float
+    corrected_in: float
+    weight: float
+    lead_h: float
+    shareable: bool
+
+
+@dataclass
 class Consensus:
     snow_in: float | None
     by_source: dict[str, float]
@@ -27,35 +38,52 @@ class Consensus:
     score: float
     agree: bool | None
     note: str
+    low_in: float | None = None
+    high_in: float | None = None
+    terms: list[SourceTerm] | None = None
 
 
-def blend(forecasts: list[SourceForecast], start: datetime, end: datetime, units: str) -> Consensus:
+def blend(
+    forecasts: list[SourceForecast],
+    start: datetime,
+    end: datetime,
+    units: str,
+    calibration=None,
+) -> Consensus:
     points: dict[str, float] = {}
+    leads: dict[str, float] = {}
+    shareable: dict[str, bool] = {}
     model_vals: list[float] = []
     for forecast in forecasts:
         if forecast.source_id == "opensnow":
             total = source_snow(forecast, start, end)
             if total is not None:
                 points["opensnow"] = total
+                _remember(forecast, start, leads, shareable)
             continue
         if forecast.source_id == "open_meteo":
             members = member_snows(forecast, start, end)
             if members:
                 model_vals.extend(members)
                 points["open_meteo"] = sum(members) / len(members)
+                _remember(forecast, start, leads, shareable)
             else:
                 total = source_snow(forecast, start, end)
                 if total is not None:
                     points["open_meteo"] = total
                     model_vals.append(total)
+                    _remember(forecast, start, leads, shareable)
             continue
         total = source_snow(forecast, start, end)
         if total is not None:
             points[forecast.source_id] = total
+            _remember(forecast, start, leads, shareable)
             if forecast.source_id == "nws":
                 model_vals.append(total)
     if not points:
-        return Consensus(None, {}, None, None, "none", 0.0, None, "no snowfall data")
+        return Consensus(
+            None, {}, None, None, "none", 0.0, None, "no snowfall data", None, None, []
+        )
     values = list(points.values())
     snow = float(median(values))
     label, score, agree = _label(values)
@@ -64,7 +92,55 @@ def blend(forecasts: list[SourceForecast], start: datetime, end: datetime, units
     model_low = min(model_vals) if model_vals else None
     model_high = max(model_vals) if model_vals else None
     note = _note(points, model_vals, label, agree, units)
-    return Consensus(snow, points, model_low, model_high, label, score, agree, note)
+    terms = _terms(points, leads, shareable, forecasts, calibration)
+    corrected = [term.corrected_in for term in terms]
+    low_in = min(corrected) if corrected else None
+    high_in = max(corrected) if corrected else None
+    return Consensus(
+        snow, points, model_low, model_high, label, score, agree, note, low_in, high_in, terms
+    )
+
+
+def _remember(forecast: SourceForecast, start: datetime, leads: dict, shareable: dict) -> None:
+    issued = forecast.issued_at
+    lead = 0.0 if issued is None else (start - issued).total_seconds() / 3600
+    leads[forecast.source_id] = lead
+    shareable[forecast.source_id] = forecast.source_id != "opensnow" and forecast.shareable
+
+
+def _terms(points, leads, shareable, forecasts, calibration) -> list[SourceTerm]:
+    resort_id = forecasts[0].resort_id if forecasts else ""
+    raw_weights = []
+    order = sorted(points, key=lambda source: (SOURCE_ORDER.get(source, 9), source))
+    for source_id in order:
+        if calibration is None:
+            raw_weights.append(1.0)
+        else:
+            raw_weights.append(float(calibration.raw_weight(source_id)))
+    total = sum(raw_weights) or 1.0
+    terms = []
+    for source_id, raw_weight in zip(order, raw_weights, strict=True):
+        lead = leads.get(source_id, 0.0)
+        if calibration is None:
+            bias = 0.0
+        else:
+            bias = float(calibration.bias_in(resort_id, source_id, lead))
+        raw = points[source_id]
+        terms.append(
+            SourceTerm(
+                source_id=source_id,
+                raw_in=raw,
+                bias_in=bias,
+                corrected_in=raw - bias,
+                weight=raw_weight / total,
+                lead_h=lead,
+                shareable=shareable.get(source_id, source_id != "opensnow"),
+            )
+        )
+    return terms
+
+
+SOURCE_ORDER = {"opensnow": 0, "open_meteo": 1, "nws": 2}
 
 
 def _label(values: list[float]) -> tuple[str, float, bool | None]:

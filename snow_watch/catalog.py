@@ -6,7 +6,7 @@ import json
 from difflib import get_close_matches
 from pathlib import Path
 
-from snow_watch.models import Resort
+from snow_watch.models import Resort, SnotelSite
 
 DATA_PATH = Path(__file__).resolve().parent / "data" / "resorts.json"
 
@@ -59,6 +59,31 @@ class Catalog:
         raise CatalogError(f"No resort named '{query}'.{hint}")
 
 
+def _snotel(item: dict) -> SnotelSite:
+    raw = item.get("snotel")
+    if not isinstance(raw, dict):
+        raise CatalogError(f"{item.get('id', 'resort')} needs a snotel block.")
+    extra = set(raw) - {"station_id", "distance_km", "elevation_diff_m", "valid"}
+    if extra:
+        raise CatalogError(f"Unknown snotel fields: {', '.join(sorted(extra))}.")
+    valid = raw.get("valid")
+    if valid is not None and not isinstance(valid, bool):
+        raise CatalogError(f"{item.get('id')} snotel.valid must be true, false, or null.")
+    station_id = raw.get("station_id")
+    distance = raw.get("distance_km")
+    elev = raw.get("elevation_diff_m")
+    if valid is None and any(value is not None for value in (station_id, distance, elev)):
+        raise CatalogError(f"{item.get('id')} snotel fields must be null when valid is null.")
+    if valid is not None and (station_id is None or distance is None or elev is None):
+        raise CatalogError(f"{item.get('id')} snotel needs a station when valid is set.")
+    return SnotelSite(
+        station_id=station_id,
+        distance_km=None if distance is None else float(distance),
+        elevation_diff_m=None if elev is None else int(elev),
+        valid=valid,
+    )
+
+
 def load_catalog(path: Path | None = None) -> tuple[Catalog, dict]:
     raw = json.loads((path or DATA_PATH).read_text())
     resorts = []
@@ -81,6 +106,7 @@ def load_catalog(path: Path | None = None) -> tuple[Catalog, dict]:
                 region=item["region"],
                 opensnow_slug=item.get("opensnow_slug"),
                 avalanche_center=dict(item["avalanche_center"]),
+                snotel=_snotel(item),
             )
         )
     return Catalog(resorts), raw.get("meta") or {}
