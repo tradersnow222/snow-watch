@@ -1,0 +1,20 @@
+From: Daily Snow <snow@example.test>
+Subject: Daily Snow: Wasatch - December 7, 2026
+Date: Mon, 07 Dec 2026 12:12:00 +0000
+Content-Type: text/plain; charset=utf-8
+
+Wasatch Daily Snow
+By Riley Chen
+Posted December 7, 2026 at 5:12 AM MT
+
+Cold air is in place and a storm reaches the Cottonwoods Thursday night.
+
+Brighton: 8-12"
+Snowbird: 10-14"
+Alta: 9-13"
+Park City: 4-7"
+
+Snow level starts near 7,500 feet Thursday evening and falls below 6,000 feet by Friday morning.
+Ridge winds 20 to 30 mph.
+
+This message is an original snow-watch test fixture.

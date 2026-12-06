@@ -1,0 +1,16 @@
+name: Backcountry sample
+sport: ski
+styles:
+  - backcountry
+ability: expert
+units: imperial
+timezone: America/Los_Angeles
+has_opensnow: true
+quiet_hours:
+  start: "21:00"
+  end: "07:00"
+mountains:
+  - name: Stevens Pass
+    travel:
+      mode: drive
+      lead_time_hours: 3

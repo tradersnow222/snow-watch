@@ -1,0 +1,20 @@
+name: Park sample
+sport: snowboard
+styles:
+  - park
+ability: intermediate
+units: imperial
+timezone: America/Denver
+has_opensnow: true
+quiet_hours:
+  start: "21:00"
+  end: "07:00"
+alert_windows:
+  week_out_min_days: 4
+  week_out_max_days: 10
+  storm_hours: 48
+mountains:
+  - name: Brighton
+    travel:
+      mode: drive
+      lead_time_hours: 2

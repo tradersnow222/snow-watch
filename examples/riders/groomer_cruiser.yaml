@@ -1,0 +1,16 @@
+name: Groomer sample
+sport: ski
+styles:
+  - groomers
+ability: intermediate
+units: imperial
+timezone: America/Denver
+has_opensnow: false
+quiet_hours:
+  start: "21:00"
+  end: "07:00"
+mountains:
+  - name: Park City
+    travel:
+      mode: drive
+      lead_time_hours: 1
