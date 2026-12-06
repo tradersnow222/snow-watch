@@ -73,7 +73,17 @@ def load_opensnow_text(text: str, now: datetime) -> tuple[list[dict], list[dict]
         except json.JSONDecodeError as exc:
             raise OpenSnowError("OpenSnow file is not valid JSON.") from exc
         return _from_json(payload, now)
-    return _from_email(text, now), _notes_from_email(text), []
+    locations = _from_email(text, now)
+    notes = _notes_from_email(text)
+    gaps: list[str] = []
+    _body, posted = _body_and_date(text)
+    if posted is not None and posted.tzinfo is None:
+        posted = posted.replace(tzinfo=timezone.utc)
+    # Every OpenSnow input path, including Daily Snow email, ignores numbers older than 24 hours.
+    if posted is not None and (now - posted).total_seconds() > 24 * 3600:
+        gaps.append("OpenSnow input is older than 24 hours. Numbers were not used.")
+        locations = []
+    return locations, notes, gaps
 
 
 def _from_json(payload: dict, now: datetime) -> tuple[list[dict], list[dict], list[str]]:
