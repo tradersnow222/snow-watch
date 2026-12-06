@@ -11,7 +11,7 @@ from snow_watch.models import HourPoint, Resort, SourceForecast
 from snow_watch.providers.nws import SOURCE as NWS_SOURCE
 from snow_watch.providers.nws import parse_nws_grid
 from snow_watch.providers.open_meteo import SOURCE as OM_SOURCE
-from snow_watch.providers.open_meteo import average_members, parse_open_meteo
+from snow_watch.providers.open_meteo import parse_open_meteo
 
 
 class ForecastFileError(Exception):
@@ -100,8 +100,6 @@ def _om_bundle(payload: dict, catalog: Catalog) -> list[SourceForecast]:
         members = [parse_open_meteo(item, resort) for item in parts.values()]
         # Top is the skiing elevation when both exist. Members stay for spread.
         primary = parse_open_meteo(chosen, resort)
-        if len(members) > 1:
-            primary = average_members(members)
         out.append(
             SourceForecast(
                 source_id=OM_SOURCE["id"],
