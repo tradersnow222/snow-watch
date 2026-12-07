@@ -65,7 +65,16 @@ def blend(
             members = member_snows(forecast, start, end)
             if members:
                 model_vals.extend(members)
-                points["open_meteo"] = sum(members) / len(members)
+                primary = source_snow(forecast, start, end)
+                # Top/base files score the skiing series stored on hours.
+                # Model runs keep the member mean when hours is not one of them.
+                matched = primary is not None and any(
+                    abs(primary - item) <= 1e-6 for item in members
+                )
+                if matched:
+                    points["open_meteo"] = primary
+                else:
+                    points["open_meteo"] = sum(members) / len(members)
                 _remember(forecast, start, leads, shareable)
             else:
                 total = source_snow(forecast, start, end)
