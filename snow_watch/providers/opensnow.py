@@ -245,6 +245,26 @@ def _body_and_date(text: str) -> tuple[str, datetime | None]:
 # Matched Daily Snow locations use that resort's or region's own zone.
 FALLBACK_STORM_TZ = "America/Denver"
 
+# Daily Snow subjects name a region. Catalog regions are codes such as WA.
+# Each label is one catalog area whose resorts share a single time zone.
+DAILY_SNOW_REGION_LABELS = {
+    "cascades": "WA",
+    "olympics": "WA",
+    "washington": "WA",
+    "oregon": "OR",
+    "tahoe": "CA",
+    "mammoth": "CA",
+    "southern california": "CA",
+    "british columbia": "BC",
+    "wasatch": "UT",
+    "utah": "UT",
+    "teton": "WY",
+    "montana": "MT",
+    "colorado": "CO",
+    "new mexico": "NM",
+    "new england": "VT",
+}
+
 
 def _email_region(text: str) -> str | None:
     body, _posted = _body_and_date(text)
@@ -257,6 +277,11 @@ def _email_region(text: str) -> str | None:
     return region or None
 
 
+def _catalog_region_code(region: str) -> str:
+    key = " ".join(region.lower().split())
+    return DAILY_SNOW_REGION_LABELS.get(key, region)
+
+
 def _location_timezone(name: str, region: str | None, catalog: Catalog | None) -> str:
     """Resort timezone, else one zone shared by that catalog region, else fallback."""
     if catalog is None:
@@ -267,10 +292,11 @@ def _location_timezone(name: str, region: str | None, catalog: Catalog | None) -
         pass
     if not region:
         return FALLBACK_STORM_TZ
+    code = _catalog_region_code(region)
     zones = {
         resort.timezone
         for resort in catalog.resorts
-        if resort.region.lower() == region.lower()
+        if resort.region.lower() == code.lower()
     }
     if len(zones) == 1:
         return next(iter(zones))
