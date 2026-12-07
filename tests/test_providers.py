@@ -1,11 +1,14 @@
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import pytest
 
 from snow_watch.catalog import load_catalog
+from snow_watch.engine import _opensnow
 from snow_watch.http import FileCache, get_json
+from snow_watch.profile import load_profile
 from snow_watch.providers.files import load_model_file
 from snow_watch.providers.nws import parse_nws_grid
 from snow_watch.providers.open_meteo import build_url, parse_open_meteo
@@ -114,6 +117,75 @@ def test_daily_snow_email_parser():
     plain = "Brighton: 8 to 12 inches\n"
     again, _notes, _gaps = load_opensnow_text(plain, now)
     assert again[0]["periods"][0]["snow_in"] == pytest.approx(10)
+
+
+def test_mount_baker_night_window_uses_pacific_time(catalog, tmp_path):
+    """Cascades Thursday night opens at 16:00 Pacific, not 16:00 Denver (15:00 Pacific)."""
+    now = datetime(2026, 12, 7, 12, tzinfo=timezone.utc)
+    email = tmp_path / "cascades.txt"
+    email.write_text(
+        "From: Daily Snow <snow@example.test>\n"
+        "Subject: Daily Snow: Cascades - December 7, 2026\n"
+        "Date: Mon, 07 Dec 2026 12:12:00 +0000\n"
+        "Content-Type: text/plain; charset=utf-8\n"
+        "\n"
+        "Cascades Daily Snow\n"
+        "By Sam Lee\n"
+        "Posted December 7, 2026 at 4:12 AM PT\n"
+        "\n"
+        "A storm reaches the Cascades Thursday night.\n"
+        "\n"
+        'Mount Baker: 12-18"\n'
+        "\n"
+        "This message is an original snow-watch test fixture.\n"
+    )
+    profile_path = tmp_path / "rider.yaml"
+    profile_path.write_text(
+        "name: Baker sample\n"
+        "sport: ski\n"
+        "styles:\n"
+        "  - powder\n"
+        "ability: intermediate\n"
+        "units: imperial\n"
+        "timezone: America/Denver\n"
+        "has_opensnow: true\n"
+        "quiet_hours:\n"
+        '  start: "21:00"\n'
+        '  end: "07:00"\n'
+        "mountains:\n"
+        "  - name: Mount Baker\n"
+        "    travel:\n"
+        "      mode: drive\n"
+        "      lead_time_hours: 4\n"
+    )
+    profile = load_profile(profile_path, catalog)
+    locations, _notes, gaps = _opensnow(email, profile, catalog, now)
+    assert gaps == []
+    start = locations[0]["periods"][0]["start"]
+    end = locations[0]["periods"][0]["end"]
+    pacific = ZoneInfo("America/Los_Angeles")
+    assert locations[0]["_resort_id"] == "mount-baker"
+    assert start == datetime(2026, 12, 10, 16, tzinfo=pacific)
+    assert end - start == timedelta(hours=16)
+    assert start.astimezone(ZoneInfo("America/Denver")).hour == 17
+
+    missed, _notes, _gaps = load_opensnow_text(
+        "Thursday night.\nMystery Hill: 5-9\"\n", now, catalog
+    )
+    fallback = missed[0]["periods"][0]["start"]
+    assert fallback.tzinfo == ZoneInfo("America/Denver")
+    assert fallback.hour == 16
+
+    regional = (
+        "Subject: Daily Snow: WA - December 7, 2026\n"
+        "Date: Mon, 07 Dec 2026 12:00:00 +0000\n"
+        "\n"
+        "Thursday night brings snow.\n"
+        "\n"
+        'Unknown Peak: 3-6"\n'
+    )
+    region_locs, _notes, _gaps = load_opensnow_text(regional, now, catalog)
+    assert region_locs[0]["periods"][0]["start"] == datetime(2026, 12, 10, 16, tzinfo=pacific)
 
 
 def test_stale_daily_snow_email_numbers_are_ignored():

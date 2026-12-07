@@ -59,7 +59,7 @@ def collect_and_score(
 
 def _opensnow(path: Path, profile: Profile, catalog: Catalog, now: datetime):
     try:
-        locations, notes, gaps = load_opensnow_text(path.read_text(), now)
+        locations, notes, gaps = load_opensnow_text(path.read_text(), now, catalog)
     except OpenSnowError:
         raise
     matched = []

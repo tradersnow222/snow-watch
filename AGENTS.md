@@ -11,3 +11,4 @@ This repo follows `.cursor/rules/git-workflow.mdc`.
 - Do not add secrets, OpenSnow credentials, or copied OpenSnow forecast text.
 - Do not copy a rider's personal thresholds or home mountains in as product defaults.
 - Every OpenSnow input path, including Daily Snow email, must ignore numbers older than 24 hours, and a test must cover each path.
+- Daily Snow storm windows use the matched resort or region time zone, never a hard-coded America/Denver.
