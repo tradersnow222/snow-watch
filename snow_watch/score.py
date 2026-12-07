@@ -388,6 +388,7 @@ def _alert(
         "consensus": {
             "agree": hit.consensus.agree,
             "snow": snow,
+            "median": snow_to_display(hit.consensus.median_in, units)[0],
             "snow_unit": snow_unit,
             "by_source": by_source,
             "model_low": model_low,

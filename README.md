@@ -21,7 +21,7 @@ Backcountry alerts are weather only. They include the regional avalanche center 
 
 One forecast can miss the timing or the amount on a mountain. snow-watch reads OpenSnow when the rider supplies it, plus Open-Meteo and the National Weather Service when that office covers the hill.
 
-The score uses the middle value. When the sources sit close together, confidence is high. When they split, confidence drops and the JSON says so. A line looks like this: `OpenSnow 14 in, models 6 to 9 in, low confidence`.
+The alert total is the bias-corrected weighted blend. Each source total minus its learned bias is multiplied by that source's weight, and those weights are scaled to sum to 1. With no saved calibration the bias is 0 and the weights are equal, so the blend is the mean of the source totals. The raw median stays in the consensus block as `median` and does not fire an alert. When the sources sit close together, confidence is high. When they split, confidence drops and the JSON says so. A line looks like this: `OpenSnow 14 in, models 6 to 9 in, low confidence`.
 
 Each alert also has a consensus block with `low`, `high`, `confidence`, and one row per source. The row has the raw total, the bias-corrected total, and the weight used in that blend. OpenSnow rows are marked `shareable: false`. They stay in the local JSON so the bot can mention them. They are left out of every export.
 

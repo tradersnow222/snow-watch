@@ -6,6 +6,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
+from snow_watch.calibration import Calibration
 from snow_watch.catalog import load_catalog
 from snow_watch.consensus import blend
 from snow_watch.models import Period
@@ -304,6 +305,60 @@ def _run(catalog, name, hours):
     # Shift the series onto utc_hour(NOW) even if the profile timezone differs.
     result, _state = build_result(profile, _models(resort_id, hours), [], [], empty_state(), NOW)
     return result
+
+
+def test_median_over_line_and_blend_under_does_not_alert(catalog):
+    """Park storm line is 6 in. Raw median is 8. Bias of +3 leaves the blend at 5."""
+    profile = _profile(catalog, "park_snowboarder")
+    start = utc_hour(NOW)
+    end = start + timedelta(hours=48)
+    hours = series(start, 80, events=[(start, end, 8)])
+    calibration = Calibration(
+        biases={
+            ("brighton", "open_meteo", 0): 3.0,
+            ("brighton", "nws", 0): 3.0,
+        }
+    )
+    scored = blend(_models("brighton", hours), start, end, "imperial", calibration)
+    assert scored.median_in == pytest.approx(8)
+    assert scored.snow_in == pytest.approx(5)
+    result, _state = build_result(
+        profile, _models("brighton", hours), [], [], empty_state(), NOW, calibration
+    )
+    assert result["alerts"] == []
+    assert result["deliver"] is False
+    assert result["mountains"][0]["status"] == "below_threshold"
+
+
+def test_blend_over_line_and_median_under_alerts(catalog):
+    """Park storm line is 6 in. Raw median is 3. The weighted corrected blend is 7.8."""
+    profile = _profile(catalog, "park_snowboarder")
+    start = utc_hour(NOW)
+    end = start + timedelta(hours=48)
+    sources = [
+        forecast("opensnow", "brighton", periods=[Period(start=start, end=end, snow_in=3)]),
+        forecast("open_meteo", "brighton", series(start, 80, events=[(start, end, 3)])),
+        forecast("nws", "brighton", series(start, 80, events=[(start, end, 8)])),
+    ]
+    calibration = Calibration(
+        biases={
+            ("brighton", "opensnow", 0): 1.0,
+            ("brighton", "open_meteo", 0): 1.0,
+            ("brighton", "nws", 0): -1.0,
+        },
+        weights={"nws": 10.0},
+    )
+    scored = blend(sources, start, end, "imperial", calibration)
+    assert scored.median_in == pytest.approx(3)
+    assert scored.snow_in == pytest.approx(94 / 12)
+    result, _state = build_result(profile, sources, [], [], empty_state(), NOW, calibration)
+    assert result["deliver"] is True
+    assert [item["type"] for item in result["alerts"]] == ["storm_48h"]
+    alert = result["alerts"][0]
+    assert alert["consensus"]["median"] == pytest.approx(3)
+    assert alert["consensus"]["snow"] == pytest.approx(7.8)
+    assert alert["factors"]["new_snow"] == pytest.approx(7.8)
+    assert "consensus 7.8 in (threshold 6 in)" in alert["why"][0]
 
 
 def test_single_source_is_medium_confidence():
