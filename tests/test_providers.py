@@ -116,6 +116,15 @@ def test_daily_snow_email_parser():
     assert again[0]["periods"][0]["snow_in"] == pytest.approx(10)
 
 
+def test_stale_daily_snow_email_numbers_are_ignored():
+    text = (FIXTURES / "daily_snow_email.txt").read_text()
+    # Fixture Date is 2026-12-07 12:12 UTC. Seventy-two hours later is stale.
+    now = datetime(2026, 12, 10, 12, 12, tzinfo=timezone.utc)
+    locations, _notes, gaps = load_opensnow_text(text, now)
+    assert locations == []
+    assert any("24 hours" in gap for gap in gaps)
+
+
 def test_opensnow_rejects_secrets_and_stale_numbers():
     now = datetime(2026, 12, 7, 12, tzinfo=timezone.utc)
     with pytest.raises(OpenSnowError, match="credentials"):
