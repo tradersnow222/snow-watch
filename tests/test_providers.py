@@ -6,6 +6,7 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from snow_watch.catalog import load_catalog
+from snow_watch.consensus import blend
 from snow_watch.engine import _opensnow
 from snow_watch.http import FileCache, get_json
 from snow_watch.profile import load_profile
@@ -85,6 +86,19 @@ def test_real_open_meteo_sample_parses(catalog):
     levels = [point.snow_level_ft for point in baker.hours.values() if point.snow_level_ft]
     assert max(snow) > 0
     assert any(1000 < level < 15000 for level in levels)
+
+
+def test_open_meteo_scores_top_series_when_base_is_present(catalog):
+    forecasts = load_model_file(FIXTURES / "om_sample.json", catalog)
+    baker = next(item for item in forecasts if item.resort_id == "mount-baker")
+    stamp = datetime(2026, 12, 8, 15, tzinfo=timezone.utc)
+    assert baker.hours[stamp].snow_in == pytest.approx(1.626)
+    member_snow = sorted(member[stamp].snow_in for member in baker.members)
+    assert member_snow == pytest.approx([0.0, 1.626])
+    scored = blend([baker], stamp, stamp + timedelta(hours=1), "imperial")
+    assert scored.snow_in == pytest.approx(1.626)
+    assert scored.model_low_in == pytest.approx(0.0)
+    assert scored.model_high_in == pytest.approx(1.626)
 
 
 def test_real_nws_sample_parses(catalog):
