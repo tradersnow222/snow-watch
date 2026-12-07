@@ -13,7 +13,12 @@ from snow_watch.profile import load_profile
 from snow_watch.providers.files import load_model_file
 from snow_watch.providers.nws import parse_nws_grid
 from snow_watch.providers.open_meteo import build_url, parse_open_meteo
-from snow_watch.providers.opensnow import OpenSnowError, load_opensnow_text
+from snow_watch.providers.opensnow import (
+    DAILY_SNOW_REGION_LABELS,
+    OpenSnowError,
+    _catalog_region_code,
+    load_opensnow_text,
+)
 from snow_watch.providers.snotel import fetch_snotel
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -200,6 +205,42 @@ def test_mount_baker_night_window_uses_pacific_time(catalog, tmp_path):
     )
     region_locs, _notes, _gaps = load_opensnow_text(regional, now, catalog)
     assert region_locs[0]["periods"][0]["start"] == datetime(2026, 12, 10, 16, tzinfo=pacific)
+
+
+def _region_email(label: str) -> str:
+    return (
+        f"Subject: Daily Snow: {label} - December 7, 2026\n"
+        "Date: Mon, 07 Dec 2026 12:00:00 +0000\n"
+        "\n"
+        "Thursday night brings snow.\n"
+        "\n"
+        'Unknown Peak: 3-6"\n'
+    )
+
+
+@pytest.mark.parametrize("label,code", sorted(DAILY_SNOW_REGION_LABELS.items()))
+def test_daily_snow_region_label_uses_catalog_zone(catalog, label, code):
+    """An unknown place still uses the catalog region's zone for that Daily Snow label."""
+    now = datetime(2026, 12, 7, 12, tzinfo=timezone.utc)
+    shown = label.title()
+    zones = {resort.timezone for resort in catalog.resorts if resort.region == code}
+    assert len(zones) == 1
+    zone = ZoneInfo(next(iter(zones)))
+    assert _catalog_region_code(shown) == code
+    locations, notes, gaps = load_opensnow_text(_region_email(shown), now, catalog)
+    assert gaps == []
+    assert locations[0]["name"] == "Unknown Peak"
+    assert notes[0]["region"] == shown
+    assert locations[0]["periods"][0]["start"] == datetime(2026, 12, 10, 16, tzinfo=zone)
+
+
+def test_unmatched_daily_snow_region_falls_back_to_denver(catalog):
+    now = datetime(2026, 12, 7, 12, tzinfo=timezone.utc)
+    locations, notes, _gaps = load_opensnow_text(_region_email("Atlantis"), now, catalog)
+    start = locations[0]["periods"][0]["start"]
+    assert notes[0]["region"] == "Atlantis"
+    assert "atlantis" not in DAILY_SNOW_REGION_LABELS
+    assert start == datetime(2026, 12, 10, 16, tzinfo=ZoneInfo("America/Denver"))
 
 
 def test_stale_daily_snow_email_numbers_are_ignored():
