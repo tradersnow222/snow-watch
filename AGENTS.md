@@ -8,5 +8,6 @@ This repo follows `.cursor/rules/git-workflow.mdc`.
 - Tests and lint must pass before a branch is ready: `ruff check .` and `pytest`.
 - Keep commits focused. Say why in the message.
 - The checker decides. Do not hide a scoring change inside wording.
+- A storm wind hold uses the maximum gust in the scored storm window, overnight included, not only daytime gusts.
 - Do not add secrets, OpenSnow credentials, or copied OpenSnow forecast text.
 - Do not copy a rider's personal thresholds or home mountains in as product defaults.
