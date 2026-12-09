@@ -1,4 +1,8 @@
-"""Blend source totals. Agreement raises confidence. A wide gap lowers it."""
+"""Blend source totals. Agreement raises confidence. A wide gap lowers it.
+
+The decision total is the weighted sum of each source's bias-corrected snow.
+The raw median stays on the result for context and does not fire an alert.
+"""
 
 from __future__ import annotations
 
@@ -41,6 +45,7 @@ class Consensus:
     low_in: float | None = None
     high_in: float | None = None
     terms: list[SourceTerm] | None = None
+    median_in: float | None = None
 
 
 def blend(
@@ -94,7 +99,7 @@ def blend(
             None, {}, None, None, "none", 0.0, None, "no snowfall data", None, None, []
         )
     values = list(points.values())
-    snow = float(median(values))
+    raw_median = float(median(values))
     label, score, agree = _label(values)
     if model_vals and max(model_vals) - min(model_vals) >= 5 and label == "high":
         label, score, agree = "medium", 0.6, False
@@ -102,11 +107,24 @@ def blend(
     model_high = max(model_vals) if model_vals else None
     note = _note(points, model_vals, label, agree, units)
     terms = _terms(points, leads, shareable, forecasts, calibration)
+    # Reuse the terms blend() already builds. Do not score the raw median.
+    decision = sum(term.weight * term.corrected_in for term in terms) if terms else None
     corrected = [term.corrected_in for term in terms]
     low_in = min(corrected) if corrected else None
     high_in = max(corrected) if corrected else None
     return Consensus(
-        snow, points, model_low, model_high, label, score, agree, note, low_in, high_in, terms
+        decision,
+        points,
+        model_low,
+        model_high,
+        label,
+        score,
+        agree,
+        note,
+        low_in,
+        high_in,
+        terms,
+        raw_median,
     )
 
 
