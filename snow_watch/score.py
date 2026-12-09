@@ -124,7 +124,7 @@ def _mountain_hits(
     if storm is not None:
         snow, start, end, consensus, facts = storm
         blocked = _blocked(facts, thresholds, sources, start, end, mountain.resort.base_ft)
-        gust = _gust(facts)
+        gust = _gust(facts, storm=True)
         wind_risk = gust is not None and gust > thresholds.max_wind_mph
         if snow < thresholds.storm_min_in:
             storm_status = "below_threshold"
@@ -250,7 +250,10 @@ def _level_above_base(sources, start, end, base_ft: float) -> bool:
     return False
 
 
-def _gust(facts: Facts) -> float | None:
+def _gust(facts: Facts, *, storm: bool = False) -> float | None:
+    # A storm wind hold uses the max gust in the scored window, overnight included.
+    if storm and facts.max_gust_mph is not None:
+        return facts.max_gust_mph
     if facts.daytime_gust_mph is not None:
         return facts.daytime_gust_mph
     return facts.max_gust_mph
@@ -354,11 +357,11 @@ def _alert(
     units = profile.units
     snow, snow_unit = snow_to_display(hit.consensus.snow_in, units)
     temp, temp_unit = temp_to_display(hit.facts.max_temp_f, units)
-    wind, wind_unit = wind_to_display(_gust(hit.facts), units)
+    gust = _gust(hit.facts, storm=hit.kind == "storm_48h")
+    wind, wind_unit = wind_to_display(gust, units)
     level, level_unit = elev_to_display(hit.facts.max_snow_level_ft, units)
     ski_day = hit.ski_day.astimezone(ZoneInfo(mountain.resort.timezone)).date()
     lead_ok = _enough_lead(hit, mountain, now)
-    gust = _gust(hit.facts)
     wind_risk = gust is not None and gust > mountain.thresholds.max_wind_mph
     by_source = {
         source_id: snow_to_display(inches, units)[0]
@@ -486,7 +489,7 @@ def _why(profile, mountain, hit: _Hit, ski_day, lead_ok: bool, sources, now: dat
         lines.append("snow level stays below the base")
     if hit.facts.ends_colder is False and hit.kind == "storm_48h":
         lines.append("temperature rises through the storm")
-    gust = _gust(hit.facts)
+    gust = _gust(hit.facts, storm=hit.kind == "storm_48h")
     if gust is not None and hit.kind != "fizzle":
         shown, wind_unit = wind_to_display(gust, units)
         lines.append(f"gusts about {fmt_num(shown)} {wind_unit}")
