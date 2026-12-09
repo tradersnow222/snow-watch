@@ -14,3 +14,4 @@ This repo follows `.cursor/rules/git-workflow.mdc`.
 - Every OpenSnow input path, including Daily Snow email, must ignore numbers older than 24 hours, and a test must cover each path.
 - When an Open-Meteo file has both top and base series, score the top (skiing elevation) series and use the other only for spread.
 - Daily Snow storm windows use the matched resort or region time zone, never a hard-coded America/Denver.
+- Do not leave unused window helpers in the package. Delete them or call them.

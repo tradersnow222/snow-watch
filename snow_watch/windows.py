@@ -212,12 +212,6 @@ def storm_windows(now: datetime, length_hours: int) -> list[tuple[datetime, date
     return windows
 
 
-def weekout_window(day_start: datetime) -> tuple[datetime, datetime]:
-    """24 h ending at 06:00 local on the target morning."""
-    end = day_start
-    return end - timedelta(hours=24), end
-
-
 def bluebird_days(now: datetime, tz: str) -> list[datetime]:
     """06:00 local on today (while the day is still open) and on tomorrow."""
     from zoneinfo import ZoneInfo
