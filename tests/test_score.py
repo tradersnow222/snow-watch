@@ -224,6 +224,24 @@ def test_dedupe_and_quiet_hours(catalog):
     assert saved["sent"]
 
 
+def test_storm_wind_hold_counts_overnight_gusts(catalog):
+    profile = _profile(catalog, "park_snowboarder")
+    start = utc_hour(NOW)
+    hours = series(start, 80, events=[(start, start + timedelta(hours=48), 12)])
+    _gusts_by_local_day(hours, daytime=10, overnight=80)
+    held, _state = build_result(profile, _models("brighton", hours), [], [], empty_state(), NOW)
+    assert held["alerts"] == []
+    assert held["mountains"][0]["status"] == "wind_hold"
+
+    # Under the park gust line, the storm still alerts and max_wind is the window max.
+    _gusts_by_local_day(hours, daytime=10, overnight=20)
+    fired, _state = build_result(profile, _models("brighton", hours), [], [], empty_state(), NOW)
+    alert = fired["alerts"][0]
+    assert alert["type"] == "storm_48h"
+    assert alert["factors"]["max_wind"] == 20
+    assert "gusts about 20 mph" in alert["why"]
+
+
 def test_wind_rain_and_short_notice(catalog, tmp_path):
     profile = _profile(catalog, "park_snowboarder")
     start = utc_hour(NOW)
@@ -296,6 +314,12 @@ def test_forecaster_text_alone_does_not_alert(catalog):
     )
     assert result["alerts"] == []
     assert result["opensnow_notes"][0]["title"] == "Huge storm"
+
+
+def _gusts_by_local_day(hours, daytime, overnight):
+    for stamp, point in hours.items():
+        hour = stamp.astimezone(DENVER).hour
+        point.gust_mph = daytime if hour in range(8, 16) else overnight
 
 
 def _run(catalog, name, hours):

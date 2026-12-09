@@ -12,6 +12,7 @@ from email import message_from_string
 from email.utils import parsedate_to_datetime
 from zoneinfo import ZoneInfo
 
+from snow_watch.catalog import Catalog, CatalogError
 from snow_watch.models import Period, SourceForecast
 
 SOURCE = {
@@ -64,7 +65,9 @@ class OpenSnowError(Exception):
     pass
 
 
-def load_opensnow_text(text: str, now: datetime) -> tuple[list[dict], list[dict], list[str]]:
+def load_opensnow_text(
+    text: str, now: datetime, catalog: Catalog | None = None
+) -> tuple[list[dict], list[dict], list[str]]:
     """Return location dicts, daily-snow notes, and gap strings."""
     stripped = text.strip()
     if stripped.startswith("{"):
@@ -73,7 +76,7 @@ def load_opensnow_text(text: str, now: datetime) -> tuple[list[dict], list[dict]
         except json.JSONDecodeError as exc:
             raise OpenSnowError("OpenSnow file is not valid JSON.") from exc
         return _from_json(payload, now)
-    locations = _from_email(text, now)
+    locations = _from_email(text, now, catalog)
     notes = _notes_from_email(text)
     gaps: list[str] = []
     _body, posted = _body_and_date(text)
@@ -147,7 +150,7 @@ def _from_json(payload: dict, now: datetime) -> tuple[list[dict], list[dict], li
     return locations, notes, gaps
 
 
-def _from_email(text: str, now: datetime) -> list[dict]:
+def _from_email(text: str, now: datetime, catalog: Catalog | None = None) -> list[dict]:
     body, posted = _body_and_date(text)
     lines = [line.strip() for line in body.splitlines()]
     prose = []
@@ -167,9 +170,12 @@ def _from_email(text: str, now: datetime) -> list[dict]:
     joined = " ".join(prose)
     level_match = SNOW_LEVEL.search(joined)
     level = float(level_match.group(1).replace(",", "")) if level_match else None
-    start, end = _storm_window(joined, posted, now)
+    region = _email_region(text)
     locations = []
     for name, low, high in resorts:
+        start, end = _storm_window(
+            joined, posted, now, _location_timezone(name, region, catalog)
+        )
         locations.append(
             {
                 "name": name,
@@ -196,14 +202,9 @@ def _from_email(text: str, now: datetime) -> list[dict]:
 
 def _notes_from_email(text: str) -> list[dict]:
     body, _posted = _body_and_date(text)
-    subject = ""
     msg = message_from_string(text)
-    if msg.get("Subject"):
-        subject = msg.get("Subject")
-    region = None
-    region_match = REGION_SUBJECT.search(subject) or REGION_SUBJECT.search(body)
-    if region_match:
-        region = region_match.group(1).strip()
+    subject = msg.get("Subject") or ""
+    region = _email_region(text)
     author = None
     prose = []
     for line in body.splitlines():
@@ -240,18 +241,57 @@ def _body_and_date(text: str) -> tuple[str, datetime | None]:
     return body, posted
 
 
-def _storm_window(prose: str, posted: datetime | None, now: datetime) -> tuple[datetime, datetime]:
+# Only when the place is not a catalog resort or a single-zone catalog region.
+# Matched Daily Snow locations use that resort's or region's own zone.
+FALLBACK_STORM_TZ = "America/Denver"
+
+
+def _email_region(text: str) -> str | None:
+    body, _posted = _body_and_date(text)
+    msg = message_from_string(text)
+    subject = msg.get("Subject") or ""
+    match = REGION_SUBJECT.search(subject) or REGION_SUBJECT.search(body)
+    if match is None:
+        return None
+    region = match.group(1).strip()
+    return region or None
+
+
+def _location_timezone(name: str, region: str | None, catalog: Catalog | None) -> str:
+    """Resort timezone, else one zone shared by that catalog region, else fallback."""
+    if catalog is None:
+        return FALLBACK_STORM_TZ
+    try:
+        return catalog.resolve(name).timezone
+    except CatalogError:
+        pass
+    if not region:
+        return FALLBACK_STORM_TZ
+    zones = {
+        resort.timezone
+        for resort in catalog.resorts
+        if resort.region.lower() == region.lower()
+    }
+    if len(zones) == 1:
+        return next(iter(zones))
+    return FALLBACK_STORM_TZ
+
+
+def _storm_window(
+    prose: str, posted: datetime | None, now: datetime, tz: str = FALLBACK_STORM_TZ
+) -> tuple[datetime, datetime]:
+    zone = ZoneInfo(tz)
     anchor = posted or now
     if anchor.tzinfo is None:
         anchor = anchor.replace(tzinfo=timezone.utc)
-    local = anchor.astimezone(ZoneInfo("America/Denver"))
+    local = anchor.astimezone(zone)
     day = local.date()
     for name, index in WEEKDAYS.items():
         if name in prose.lower():
             delta = (index - day.weekday()) % 7
             day = day + timedelta(days=delta)
             break
-    start = datetime(day.year, day.month, day.day, 16, tzinfo=ZoneInfo("America/Denver"))
+    start = datetime(day.year, day.month, day.day, 16, tzinfo=zone)
     if "night" not in prose.lower():
         start = start.replace(hour=6)
         end = start + timedelta(hours=24)
